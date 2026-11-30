@@ -387,6 +387,11 @@ class v8DetectionLoss:
         if self.class_weights is not None:
             self.class_weights = self.class_weights.to(device).view(1, 1, -1)
 
+        nwd = getattr(h, "nwd", 0.0) or 0.0  # TankIR: nwd_assign / nwd_loss (>= 0) override nwd per component
+        nwd_a = getattr(h, "nwd_assign", -1.0)
+        nwd_l = getattr(h, "nwd_loss", -1.0)
+        nwd_a = nwd if nwd_a is None or nwd_a < 0 else float(nwd_a)
+        nwd_l = nwd if nwd_l is None or nwd_l < 0 else float(nwd_l)
         self.assigner = TaskAlignedAssigner(
             topk=tal_topk,
             num_classes=self.nc,
@@ -394,10 +399,10 @@ class v8DetectionLoss:
             beta=6.0,
             stride=self.stride.tolist(),
             topk2=tal_topk2,
-            nwd=getattr(h, "nwd", 0.0) or 0.0,
+            nwd=nwd_a,
             nwd_c=getattr(h, "nwd_c", 12.8) or 12.8,
         )
-        self.bbox_loss = BboxLoss(m.reg_max, getattr(h, "nwd", 0.0) or 0.0, getattr(h, "nwd_c", 12.8) or 12.8).to(device)
+        self.bbox_loss = BboxLoss(m.reg_max, nwd_l, getattr(h, "nwd_c", 12.8) or 12.8).to(device)
         self.proj = torch.arange(m.reg_max, dtype=torch.float, device=device)
 
     def preprocess(self, targets: torch.Tensor, batch_size: int, scale_tensor: torch.Tensor) -> torch.Tensor:
